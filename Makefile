@@ -11,7 +11,7 @@ all: setup
 
 # Main setup target
 .PHONY: setup
-setup: install-mkcert regenerate-certs add-hosts create-network copy-env-files start
+setup: install-mkcert regenerate-certs add-hosts create-network copy-env-files backend-dependencies start
 	@echo "✅ Setup complete! Access your application at:"
 	@echo "   Frontend: https://pimono.local"
 	@echo "   Backend API: https://api.pimono.local"
@@ -88,7 +88,27 @@ copy-env-files:
 			echo "✓ $$target already exists"; \
 		fi; \
 	done
+	@if [ ! -f "backend/.env" ] && [ -f "backend/.env.example" ]; then \
+		cp backend/.env.example backend/.env; \
+		echo "✓ Created backend/.env from backend/.env.example"; \
+	else \
+		echo "✓ backend/.env already exists"; \
+	fi
 	@echo "✓ Environment files ready"
+
+# Install backend dependencies locally before Docker starts
+.PHONY: backend-dependencies
+backend-dependencies:
+	@echo "📦 Installing backend dependencies..."
+	@if [ ! -d "backend/vendor" ]; then \
+		if command -v composer &> /dev/null; then \
+			cd backend && composer install --no-interaction --prefer-dist; \
+		else \
+			echo "⚠️  Composer not found locally, will install dependencies in Docker..."; \
+		fi; \
+	else \
+		echo "✓ Backend vendor directory already exists"; \
+	fi
 
 # Start all services
 .PHONY: start
@@ -96,6 +116,10 @@ start:
 	@echo "🚀 Starting Docker services..."
 	@docker compose up -d
 	@echo "✓ All services started"
+	@if [ ! -d "backend/vendor" ]; then \
+		echo "📦 Installing PHP dependencies in Docker..."; \
+		docker compose run --rm composer install; \
+	fi
 	@$(MAKE) cache-clear
 	@$(MAKE) seed
 	@$(MAKE) horizon-start
