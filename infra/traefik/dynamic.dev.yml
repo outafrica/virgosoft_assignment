@@ -1,0 +1,82 @@
+api:
+  insecure: false
+
+http:
+  middlewares:
+    cors:
+      headers:
+        accessControlAllowOriginList: ["*"]
+        accessControlAllowMethods:
+          ["OPTIONS", "GET", "POST", "PUT", "PATCH", "DELETE"]
+        accessControlAllowHeaders:
+          [
+            "Accept",
+            "Accept-Language",
+            "Content-Language",
+            "Content-Type",
+            "Referer",
+            "User-Agent",
+            "Authorization",
+            "X-Csrf-Token",
+            "X-Requested-With",
+          ]
+        accessControlAllowCredentials: true
+        accessControlExposeHeaders:
+          [
+            "Cache-Control",
+            "Expires",
+            "Last-Modified",
+            "Pragma",
+            "Content-Language",
+            "Content-Type",
+            "Content-Length",
+            "Location",
+          ]
+        accessControlMaxAge: 3600
+        addVaryHeader: true
+
+  routers:
+    # Frontend Router
+    app:
+      rule: "Host(`pimono.local`)"
+      service: "app"
+      tls:
+        domains:
+          - main: "pimono.local"
+
+    # Backend API Router
+    api:
+      rule: "Host(`api.pimono.local`)"
+      middlewares: ["cors"]
+      service: "api"
+      tls:
+        domains:
+          - main: "api.pimono.local"
+
+  services:
+    # Frontend Service
+    app:
+      loadBalancer:
+        servers:
+          - url: "http://app:5173"
+        passHostHeader: true
+        healthCheck:
+          path: "/"
+          interval: "30s"
+          timeout: "5s"
+
+    # Backend API Service
+    api:
+      loadBalancer:
+        servers:
+          - url: "http://web"
+        passHostHeader: true
+        healthCheck:
+          path: "/"
+          interval: "30s"
+          timeout: "5s"
+
+tls:
+  certificates:
+    - certFile: "/etc/ssl/certs/pimono.local.crt"
+      keyFile: "/etc/ssl/certs/pimono.local.key"

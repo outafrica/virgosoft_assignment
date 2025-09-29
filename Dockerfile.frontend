@@ -1,0 +1,23 @@
+# Use official node latest image with necessary extensions
+FROM node:lts-alpine
+
+# Set the working directory for building the project
+WORKDIR /app
+
+#add node_modules bin path to enable npm commands
+ENV PATH=/app/node_modules/.bin:$PATH
+
+# copy pacakge.json and package-lock.json to working directory
+COPY frontend/package*.json /app
+
+# Install dependencies and build the project
+RUN npm install
+
+# copy the source files to the working directory
+COPY frontend/ /app
+
+#Expose port 5173 for local development
+EXPOSE 5173
+
+# run a simple http server to serve the static content.
+CMD ["npm", "run", "dev"]

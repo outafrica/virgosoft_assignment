@@ -1,0 +1,79 @@
+# Use official PHP latest image with necessary extensions
+FROM php:8.4-fpm-bullseye
+
+# Copy composer.lock and composer.json for efficient caching
+COPY ./backend/composer.lock ./backend/composer.json /var/www/html/backend/
+
+# Set working directory
+WORKDIR /var/www/html/backend
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    libpng-dev \
+    libjpeg-dev \
+    libfreetype6-dev \
+    libzip-dev \
+    libonig-dev \
+    libavif-dev \
+    libwebp-dev \
+    libpq-dev \
+    locales \
+    jpegoptim optipng pngquant gifsicle \
+    vim unzip git curl
+
+# Clear apt cache
+RUN apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Install PHP extensions
+RUN docker-php-ext-install pdo_mysql pdo_pgsql mbstring zip exif pcntl
+RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp --with-avif
+RUN docker-php-ext-install gd
+
+
+# Install PHP Redis extension
+RUN pecl install redis && docker-php-ext-enable redis
+
+# Install Composer globally
+RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+RUN composer self-update
+
+# Copy the opcache configuration
+COPY ./infra/backend/php/opcache.ini /usr/local/etc/php/conf.d/opcache.ini
+
+# Copy the php.ini configuration
+# COPY ./infra/backend/php/php.development.ini /usr/local/etc/php/php.ini
+COPY ./infra/backend/php/php.deploy.ini /usr/local/etc/php/php.ini
+COPY ./infra/backend/php/openssl.cnf /etc/ssl/openssl.cnf
+
+# Declare build argument with default value
+ARG APP_ENV=local
+ENV APP_ENV=${APP_ENV}
+
+# Conditional installation for local and development environments
+RUN if [ "$APP_ENV" = "local" ] || [ "$APP_ENV" = "development" ]; then \
+    apt-get update && \
+    pecl install xdebug && \
+    docker-php-ext-enable xdebug; \
+    fi
+
+# Copy the source files
+COPY backend/ /var/www/html/backend
+COPY backend/storage/app/public/ /var/www/html/backend/public/storage/
+
+# Set permissions on storage and cache directories
+RUN chmod -R 775 /var/www/html/backend/storage && \
+    chmod -R 775 /var/www/html/backend/bootstrap/cache && \
+    chown -R www-data:www-data /var/www/html/backend/storage /var/www/html/backend/bootstrap/cache
+
+# Ensure the artisan script is executable
+RUN chmod u+x /var/www/html/backend/artisan
+
+# Expose the necessary port
+EXPOSE 9000
+
+# Declare a volume to share the code
+VOLUME /var/www/html/backend
+
+# Start PHP-FPM
+CMD ["php-fpm"]

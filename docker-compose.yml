@@ -1,0 +1,183 @@
+# Volumes
+volumes:
+  postgres_data:
+    driver: local
+
+services:
+  # Backend Application service
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: backend
+    restart: unless-stopped
+    volumes:
+      - ./backend:/var/www/html/backend
+      - ./env/backend.env:/var/www/html/backend/.env
+    ports:
+      - "9000:9000"
+    env_file:
+      - env/backend.env
+    networks:
+      - internal
+      - external
+    environment:
+      - PHP_OPCACHE_VALIDATE_TIMESTAMPS=1
+
+  # Nginx service
+  web:
+    image: nginx:alpine
+    container_name: web
+    restart: unless-stopped
+    environment:
+      - TZ=UTC
+    ports:
+      - "83:80"
+    volumes:
+      - ./backend:/var/www/html/backend
+      - ./infra/backend/nginx/default.conf:/etc/nginx/conf.d/default.conf
+    networks:
+      - internal
+    labels:
+      - "traefik.enable=true"
+
+  # Composer
+  composer:
+    image: composer:latest
+    command: install
+    container_name: composer
+    volumes:
+      - ./backend:/var/www/html/backend
+    working_dir: /var/www/html/backend
+    entrypoint: [ "composer", "--ignore-platform-reqs" ]
+    networks:
+      - internal
+    environment:
+      - COMPOSER_PROCESS_TIMEOUT=3000
+
+  # Artisan
+  artisan:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    platform: linux/amd64
+    container_name: artisan
+    depends_on:
+      - api
+      - db-pimono
+    volumes:
+      - ./backend:/var/www/html/backend:delegated
+      - ./env/backend.env:/var/www/html/backend/.env
+    working_dir: /var/www/html/backend
+    env_file:
+      - env/backend.env
+    entrypoint: >
+      sh -c "php artisan config:cache &&
+            php artisan route:clear &&
+            php artisan cache:clear
+            "
+    networks:
+      - internal
+
+  # Traefik as reverse proxy
+  traefik:
+    image: traefik:v2.10
+    container_name: traefik
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8080:8080" # Dashboard
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./infra/traefik/static.dev.yml:/etc/traefik/traefik.yml:ro
+      - ./infra/traefik/dynamic.dev.yml:/etc/traefik/dynamic.yml:ro
+      - ./infra/traefik/certs:/etc/ssl/certs:ro
+    networks:
+      - internal
+
+  # Redis server
+  redis:
+    image: "redis:alpine"
+    deploy:
+      mode: global
+      restart_policy:
+        condition: on-failure
+    logging:
+      driver: json-file
+      options:
+        max-size: "1000k"
+        max-file: "2"
+    container_name: redis
+    sysctls:
+      net.core.somaxconn: "1024"
+    restart: unless-stopped
+    command: /bin/sh -c "redis-server --requirepass $$REDIS_PASSWORD"
+    env_file:
+      - ./env/redis.env
+    networks:
+      - internal
+      - external
+
+  # PostgreSQL Database
+  db-pimono:
+    image: postgres:15-alpine
+    container_name: db-pimono
+    restart: unless-stopped
+    env_file:
+      - ./env/db.env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - internal
+  
+
+  # Testing service
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: test
+    depends_on:
+      - db-pimono
+    volumes:
+      - ./backend:/var/www/html/backend:delegated
+      - ./env/backend.env.testing:/var/www/html/backend/.env.testing
+      - ./env/backend.env:/var/www/html/backend/.env
+    working_dir: /var/www/html/backend
+    env_file:
+      - env/backend.env.testing
+    networks:
+      - internal
+    profiles:
+      - testing
+
+  # Frontend Application service
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: app
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - ./env/frontend.env:/app/.env:ro
+    expose:
+      - "5173"
+    ports:
+      - "5173:5173"
+    networks:
+      - internal
+    labels:
+      - "traefik.enable=true"
+  
+# define network
+networks:
+  internal:
+    driver: bridge
+    name: internal # Explicitly set the network name
+  external:
+    external: true
+    name: shared-network #handle connection with external docker containers e.g db service 
