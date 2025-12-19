@@ -13,13 +13,13 @@ return new class extends Migration
     {
         Schema::create('escrows', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->foreignUuid('transaction_id')->constrained()->onDelete('cascade');
+            $table->foreignUuid('order_id')->constrained()->onDelete('cascade');
             $table->decimal('amount', 15, 2);
-            $table->enum('status', ['held', 'released', 'refunded'])->default('held');
+            $table->enum('status', ['held', 'released', 'refunded', 'cancelled'])->default('held');
             $table->timestamp('released_at')->nullable();
             $table->timestamps();
-            
-            $table->index('transaction_id');
+
+            $table->index('order_id');
             $table->index('status');
         });
     }

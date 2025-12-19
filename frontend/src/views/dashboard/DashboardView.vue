@@ -1,21 +1,24 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import {
-  ArrowUpRight
+  Plus
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import WalletCard from '@/components/transactions/cards/WalletCard.vue'
+import AssetCard from '@/components/assets/AssetCard.vue'
 import Transactions from '@/components/transactions/Transactions.vue'
 import AddTransaction from '@/components/transactions/AddTransaction.vue'
 import { Utils } from '@/utils/utils'
 import { WalletUtils } from '@/utils/wallet'
 import { useProfileStore } from '@/stores/useProfileStore'
 import { useAuthStore } from '@/stores/useAuthStore'
+import { useTransactionStore } from '@/stores/useTransactionStore'
 import { useTransferEvents } from '@/composables/useTransferEvents'
 
 // Stores
 const profileStore = useProfileStore()
 const authStore = useAuthStore()
+const transactionStore = useTransactionStore()
 
 // Reactive state
 const greeting = ref(Utils.getGreeting())
@@ -45,17 +48,28 @@ const wallet = computed(() => {
   }
 })
 
+// Get assets data from store
+const assets = computed(() => {
+  return profileStore.profile?.assets || []
+})
+
 // Quick action handler
-const handleSend = () => {
+const handleAddOrder = () => {
   showTransferDialog.value = true
 }
 
-// Handle transfer completion
-const handleTransfer = (data: { recipientId: string, amount: number }) => {
-  console.log('Transfer initiated:', data)
+// Handle order placement
+const handleOrder = async (data: { symbol: string, side: string, price: number, amount: number }) => {
+  console.log('Order placed:', data)
+
+  // Refresh profile to update wallet and asset balances
+  await profileStore.fetchProfile()
+
+  // Refresh orders list to show the new order
+  await transactionStore.fetchOrders()
 
   // The real-time updates will be handled by Pusher events automatically
-  // when the transfer.completed event is broadcast from the backend
+  // when the order is matched and executed
 }
 
 // Update greeting on mount
@@ -82,26 +96,29 @@ onMounted(async () => {
     <!-- Wallet Card -->
     <WalletCard :wallet="wallet" />
 
+    <!-- Assets Card -->
+    <AssetCard :assets="assets" />
+
     <!-- Quick Actions -->
     <div class="flex flex-row">
       <Button
-        @click="handleSend"
+        @click="handleAddOrder"
         variant="outline"
         class="w-1/5 h-20 flex flex-col items-center justify-center space-y-2"
       >
-        <ArrowUpRight class="h-8 w-8" />
-        <span>Send Money</span>
+        <Plus class="h-8 w-8" />
+        <span>Add Order Limit</span>
       </Button>
     </div>
 
     <!-- Transactions Section -->
     <Transactions />
 
-    <!-- Add Transaction Dialog -->
+    <!-- Add Order Dialog -->
     <AddTransaction
       :open="showTransferDialog"
       @update:open="showTransferDialog = $event"
-      @transfer="handleTransfer"
+      @order="handleOrder"
     />
   </div>
 </template>

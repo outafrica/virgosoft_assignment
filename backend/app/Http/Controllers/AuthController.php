@@ -48,10 +48,10 @@ class AuthController extends Controller
     {
         // Get authenticated user
         $user = auth()->user();
-        
-        // Load the wallet relationship
-        $user->load('wallet');
-        
+
+        // Load necessary relationships for ProfileResource
+        $user->load(['wallet', 'assets']);
+
         return response()->json([
             'message' => 'Profile retrieved successfully',
             'data' => new ProfileResource($user)
@@ -65,7 +65,7 @@ class AuthController extends Controller
     {
         // Revoke the current user's token
         auth()->user()->currentAccessToken()->delete();
-        
+
         return response()->json([
             'message' => 'Logout successful'
         ], 200);

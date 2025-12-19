@@ -1,12 +1,14 @@
 import { defineStore } from 'pinia'
 import { useApi } from '@/utils/api'
 import type { PaginationMeta } from '@/types/paginator'
-import type { Transaction, WalletAccount, PaymentPayload } from '@/types/transaction'
+import type { Transaction, WalletAccount, PaymentPayload, Order, OrderFilters } from '@/types/transaction'
 
 export const useTransactionStore = defineStore('transactions', {
   state: () => ({
     data: [] as Transaction[],
+    orders: [] as Order[],
     meta: {} as PaginationMeta,
+    ordersMeta: {} as PaginationMeta,
     loading: false,
   }),
 
@@ -74,6 +76,76 @@ export const useTransactionStore = defineStore('transactions', {
         }
 
         return null
+      } finally {
+        this.loading = false
+      }
+    },
+
+    async createOrder(payload: { symbol: string; side: string; price: number; amount: number }) {
+      this.loading = true
+
+      try {
+        const response = await useApi({
+          method: 'POST',
+          url: '/orders',
+          data: payload,
+          showSuccess: true,
+        })
+
+        if (response?.data?.data) {
+          return response.data.data
+        }
+      } finally {
+        this.loading = false
+      }
+    },
+
+    async fetchOrders(filters: OrderFilters = {}) {
+      console.log('fetchOrders called with filters:', filters)
+      this.loading = true
+
+      try {
+        const response = await useApi({
+          method: 'GET',
+          url: '/orders',
+          params: filters,
+          showError: true,
+        })
+
+        console.log('fetchOrders response:', response)
+
+        if (response?.data?.data) {
+          this.orders = response.data.data
+          this.ordersMeta = response.data.meta
+          console.log('Orders updated:', this.orders.length, 'orders')
+        } else {
+          console.log('No orders data in response')
+        }
+      } catch (error) {
+        console.error('fetchOrders error:', error)
+      } finally {
+        this.loading = false
+      }
+    },
+
+    async cancelOrder(orderId: string) {
+      this.loading = true
+
+      try {
+        const response = await useApi({
+          method: 'POST',
+          url: `/orders/${orderId}/cancel`,
+          showSuccess: true,
+        })
+
+        if (response?.data?.data) {
+          // Update the order in the local state
+          const orderIndex = this.orders.findIndex((order: Order) => order.id === orderId)
+          if (orderIndex !== -1) {
+            this.orders[orderIndex] = response.data.data
+          }
+          return response.data.data
+        }
       } finally {
         this.loading = false
       }

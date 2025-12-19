@@ -82,7 +82,7 @@ const clearFieldError = (field: keyof typeof errors) => {
     <div class="max-w-md w-full space-y-8">
       <!-- Header -->
       <div class="text-center">
-        <h1 class="text-3xl font-bold text-gray-900">Welcome to Pimono</h1>
+        <h1 class="text-3xl font-bold text-gray-900">Welcome to virgosoft</h1>
         <p class="mt-2 text-gray-600">Sign in to your account</p>
       </div>
 
@@ -146,15 +146,13 @@ const clearFieldError = (field: keyof typeof errors) => {
         <CardContent class="pt-4">
           <div class="text-sm text-blue-800">
             <p class="font-medium mb-2">Sender Credentials:</p>
-            <p>Email: sender@user.com</p>
+            <p>Email: buyer@user.com</p>
             <p>Password: password</p>
-            <p>Account: 12345678</p>
           </div>
           <div class="pt-4 text-sm text-blue-800">
             <p class="font-medium mb-2">Recipient Credentials:</p>
-            <p>Email: receiver@user.com</p>
+            <p>Email: seller@user.com</p>
             <p>Password: password</p>
-            <p>Account: 87654321</p>
           </div>
         </CardContent>
       </Card>

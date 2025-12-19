@@ -16,8 +16,8 @@ let channel2: any = null
 
 onMounted(() => {
   // Subscribe to channels
-  channel1 = echo.channel('user.1')
-  channel2 = echo.channel('user.2')
+  channel1 = echo.channel('private-user.1')
+  channel2 = echo.channel('private-user.2')
 
   // Check connection status
   echo.connector.pusher.connection.bind('connected', () => {
@@ -76,8 +76,8 @@ onMounted(() => {
 
 onUnmounted(() => {
   // Cleanup: leave channels
-  if (channel1) echo.leaveChannel('user.1')
-  if (channel2) echo.leaveChannel('user.2')
+  if (channel1) echo.leaveChannel('private-user.1')
+  if (channel2) echo.leaveChannel('private-user.2')
 })
 
 // Function to trigger test broadcast from backend

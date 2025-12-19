@@ -16,9 +16,9 @@ return new class extends Migration
             $table->foreignUuid('user_id')->constrained()->onDelete('cascade');
             $table->string('account_number', 8)->unique();
             $table->decimal('balance', 15, 2)->default(0);
-            $table->string('currency', 3)->default('AED');
+            $table->string('currency', 3)->default('USD');
             $table->timestamps();
-            
+
             $table->index('user_id');
             $table->index('account_number');
         });

@@ -64,7 +64,7 @@ services:
     container_name: artisan
     depends_on:
       - api
-      - db-pimono
+      - db-virgosoft
     volumes:
       - ./backend:/var/www/html/backend:delegated
       - ./env/backend.env:/var/www/html/backend/.env
@@ -120,9 +120,9 @@ services:
       - external
 
   # PostgreSQL Database
-  db-pimono:
+  db-virgosoft:
     image: postgres:15-alpine
-    container_name: db-pimono
+    container_name: db-virgosoft
     restart: unless-stopped
     env_file:
       - ./env/db.env
@@ -141,7 +141,7 @@ services:
       dockerfile: Dockerfile.backend
     container_name: test
     depends_on:
-      - db-pimono
+      - db-virgosoft
     volumes:
       - ./backend:/var/www/html/backend:delegated
       - ./env/backend.env.testing:/var/www/html/backend/.env.testing

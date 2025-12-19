@@ -42,22 +42,6 @@ class UserWallet extends Model
     }
 
     /**
-     * Get the transactions sent from this wallet.
-     */
-    public function sentTransactions(): HasMany
-    {
-        return $this->hasMany(Transaction::class, 'sender_wallet_id');
-    }
-
-    /**
-     * Get the transactions received by this wallet.
-     */
-    public function receivedTransactions(): HasMany
-    {
-        return $this->hasMany(Transaction::class, 'receiver_wallet_id');
-    }
-
-    /**
      * Get all transactions (sent and received) for this wallet.
      */
     public function transactions(): HasMany

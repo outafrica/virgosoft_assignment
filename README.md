@@ -1,4 +1,4 @@
-# Pimono Take Away Assessment
+# virgosoft Take Away Assessment
 
 Take away assessment task
 
@@ -56,8 +56,8 @@ The easiest way to get started is using the provided Makefile:
 
 ```bash
 # Clone the repository
-git clone <repository-url> pimono_assignment
-cd pimono_assignment
+git clone <repository-url> virgosoft_assignment
+cd virgosoft_assignment
 
 # Run the complete setup (this will install everything needed)
 make setup
@@ -99,9 +99,9 @@ sudo mv mkcert-*-linux-amd64 /usr/local/bin/mkcert
 mkdir -p infra/docker/traefik/certs
 
 # Generate certificates
-mkcert -key-file infra/docker/traefik/certs/pimono.local.key \
-       -cert-file infra/docker/traefik/certs/pimono.local.crt \
-       "*.pimono.local" pimono.local api.pimono.local
+mkcert -key-file infra/docker/traefik/certs/virgosoft.local.key \
+       -cert-file infra/docker/traefik/certs/virgosoft.local.crt \
+       "*.virgosoft.local" virgosoft.local api.virgosoft.local
 
 # Install certificates to system
 mkcert -install
@@ -112,7 +112,7 @@ mkcert -install
 Add the following entries to your `/etc/hosts` file:
 
 ```bash
-sudo echo "127.0.0.1 pimono.local api.pimono.local" >> /etc/hosts
+sudo echo "127.0.0.1 virgosoft.local api.virgosoft.local" >> /etc/hosts
 ```
 
 #### 4. Create Docker Network
@@ -168,8 +168,8 @@ docker-compose up -d
 
 Once all services are running, you can access:
 
-- **Frontend**: https://pimono.local
-- **Backend API**: https://api.pimono.local
+- **Frontend**: https://virgosoft.local
+- **Backend API**: https://api.virgosoft.local
 - **Traefik Dashboard**: http://localhost:8080
 
 ### Stopping the Application
@@ -208,23 +208,6 @@ docker-compose down
 | `make cache-clear`      | Clear all Laravel caches             |
 | `make key-generate`     | Generate Laravel application key     |
 
-### Testing Commands
-
-| Command                   | Description                           |
-| ------------------------- | ------------------------------------- |
-| `make run-tests`          | Run all tests with clean environment  |
-| `make test-restart`       | Restart testing environment only      |
-| `make test-concurrency`   | Run high concurrency tests            |
-| `make test-commission`    | Run commission calculation tests      |
-| `make test-visibility`    | Run transaction visibility tests      |
-| `make test-security`      | Run API security and validation tests |
-| `make test-broadcasting`  | Run real-time broadcasting tests      |
-| `make test-integration`   | Run end-to-end integration tests      |
-| `make test-performance`   | Run performance and scalability tests |
-| `make test-throttling`    | Run transaction throttling tests      |
-| `make test-rate-limiting` | Run rate limiting tests               |
-| `make test-clean`         | Clean up testing environment          |
-
 ### Cleanup Commands
 
 | Command          | Description                                               |
@@ -247,91 +230,6 @@ The application consists of the following services:
 - **horizon**: Laravel Horizon for queue management
 - **composer**: PHP dependency management
 - **artisan**: Laravel CLI commands
-
-## Testing
-
-### Backend Tests
-
-The application includes comprehensive test suites covering all critical business logic and technical requirements. Each test runs in a clean, isolated environment.
-
-#### Running All Tests
-
-```bash
-# Run complete test suite with clean environment
-make run-tests
-```
-
-#### Running Specific Test Groups
-
-```bash
-# High concurrency and race condition tests
-make test-concurrency
-
-# Commission calculation and atomic transaction tests
-make test-commission
-
-# Transaction visibility rules (sender vs recipient)
-make test-visibility
-
-# API security and validation tests
-make test-security
-
-# Real-time broadcasting tests (Pusher integration)
-make test-broadcasting
-
-# End-to-end integration tests
-make test-integration
-
-# Performance and scalability tests
-make test-performance
-
-# Transaction throttling and abuse prevention tests
-make test-throttling
-
-# Rate limiting tests
-make test-rate-limiting
-```
-
-#### Test Management Commands
-
-```bash
-# Restart testing environment only (for debugging)
-make test-restart
-
-# Clean up testing environment
-make test-clean
-```
-
-#### Test Coverage Areas
-
-- **🔐 High Concurrency**: Database locking, race conditions, balance integrity
-- **💰 Commission Logic**: 1.5% commission calculations, atomic transactions
-- **👀 Business Rules**: Sender sees all transactions, recipient sees only successful
-- **🛡️ Security**: Authentication, validation, authorization, input sanitization
-- **📡 Real-time**: Pusher event broadcasting, channel targeting
-- **🔄 Integration**: Complete transfer workflows, API endpoint compliance
-- **⚡ Performance**: Large dataset handling, pagination, query optimization
-- **🚫 Throttling**: Rate limiting, abuse prevention, duplicate transaction blocking
-
-Each test automatically:
-
-- Restarts Docker containers for clean state
-- Runs fresh database migrations and seeding
-- Uses isolated `.env.testing` configuration
-- Ensures reproducible results
-
-#### Test Environment Configuration
-
-The testing environment uses separate configuration files:
-
-- `env/backend.env.testing` - Testing environment variables
-- Docker profile `testing` for isolated containers
-- Dedicated test database to prevent data conflicts
-- Fresh migrations run before each test group
-
-### Frontend Tests
-
-Frontend test coverage was not implemented in this project. The focus was placed on comprehensive backend testing to ensure business logic reliability and API functionality.
 
 ## Troubleshooting
 
@@ -384,7 +282,7 @@ make clean-all
 docker-compose down -v
 docker network rm shared-network
 rm -rf infra/docker/traefik/certs/*.crt infra/docker/traefik/certs/*.key
-sudo sed -i '/pimono.local/d' /etc/hosts
+sudo sed -i '/virgosoft.local/d' /etc/hosts
 ```
 
 ## Additional Resources

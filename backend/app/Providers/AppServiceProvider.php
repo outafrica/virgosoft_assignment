@@ -2,8 +2,12 @@
 
 namespace App\Providers;
 
-use App\Models\Transaction;
-use App\Observers\TransactionObserver;
+use App\Models\Order;
+use App\Models\Trade;
+// use App\Models\Transaction;
+use App\Observers\OrderObserver;
+use App\Observers\TradeObserver;
+// use App\Observers\TransactionObserver;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -21,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Transaction::observe(TransactionObserver::class);
+        Order::observe(OrderObserver::class);
+        Trade::observe(TradeObserver::class);
     }
 }

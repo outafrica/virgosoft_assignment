@@ -27,7 +27,7 @@ const handleLogout = async () => {
 <template>
   <Sidebar>
     <SidebarHeader>
-      <h2 class="text-lg font-semibold">Pimono</h2>
+      <h2 class="text-lg font-semibold">virgosoft</h2>
     </SidebarHeader>
     <SidebarContent>
       <SidebarGroup>
@@ -52,7 +52,7 @@ const handleLogout = async () => {
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
-      <p class="text-xs text-muted-foreground mt-2">Pimono</p>
+      <p class="text-xs text-muted-foreground mt-2">virgosoft</p>
     </SidebarFooter>
   </Sidebar>
 </template>

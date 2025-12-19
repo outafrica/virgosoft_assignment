@@ -15,7 +15,7 @@ export const useProfileStore = defineStore('profile', {
       try {
         const response = await useApi({
           method: 'GET',
-          url: `/user/profile`,
+          url: `/profile`,
           showError: true,
         })
 

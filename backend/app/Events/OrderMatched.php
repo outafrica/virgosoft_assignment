@@ -2,36 +2,34 @@
 
 namespace App\Events;
 
+use App\Models\Trade;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 
-class TransferCompleted implements ShouldBroadcast
+class OrderMatched implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
-
-    public $transfer;
-    public $senderId;
-    public $receiverId;
 
     /**
      * Create a new event instance.
      */
-    public function __construct($transfer, $senderId, $receiverId)
-    {
-        $this->transfer = $transfer;
-        $this->senderId = $senderId;
-        $this->receiverId = $receiverId;
-        
+    public function __construct(
+        public Trade $trade
+    ) {
         // Log Pusher configuration when event is created
-        Log::info('TransferCompleted Event Created', [
+        Log::info('OrderMatched Event Created', [
             'event_data' => [
-                'transfer_id' => $transfer['id'] ?? 'unknown',
-                'sender_id' => $senderId,
-                'receiver_id' => $receiverId,
+                'trade_id' => $trade->id,
+                'buyer_id' => $trade->buyer_id,
+                'seller_id' => $trade->seller_id,
+                'symbol' => $trade->buyOrder?->asset?->symbol?->value ?? 'unknown',
+                'amount' => $trade->amount,
+                'price' => $trade->price,
             ],
             'pusher_config' => [
                 'broadcast_driver' => config('broadcasting.default'),
@@ -45,16 +43,6 @@ class TransferCompleted implements ShouldBroadcast
                 'pusher_encrypted' => config('broadcasting.connections.pusher.options.encrypted'),
                 'pusher_use_tls' => config('broadcasting.connections.pusher.options.useTLS'),
             ],
-            'env_values' => [
-                'BROADCAST_CONNECTION' => env('BROADCAST_CONNECTION'),
-                'PUSHER_APP_ID' => env('PUSHER_APP_ID'),
-                'PUSHER_APP_KEY' => env('PUSHER_APP_KEY'),
-                'PUSHER_APP_SECRET' => substr(env('PUSHER_APP_SECRET'), 0, 5) . '***',
-                'PUSHER_APP_CLUSTER' => env('PUSHER_APP_CLUSTER'),
-                'PUSHER_HOST' => env('PUSHER_HOST'),
-                'PUSHER_PORT' => env('PUSHER_PORT'),
-                'PUSHER_SCHEME' => env('PUSHER_SCHEME'),
-            ]
         ]);
     }
 
@@ -74,8 +62,8 @@ class TransferCompleted implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new Channel('user.' . $this->senderId),
-            new Channel('user.' . $this->receiverId),
+            new PrivateChannel('private-user.' . $this->trade->buyer_id),
+            new PrivateChannel('private-user.' . $this->trade->seller_id),
         ];
     }
 
@@ -84,7 +72,7 @@ class TransferCompleted implements ShouldBroadcast
      */
     public function broadcastAs(): string
     {
-        return 'transfer.completed';
+        return 'order.matched';
     }
 
     /**
@@ -95,25 +83,20 @@ class TransferCompleted implements ShouldBroadcast
     public function broadcastWith(): array
     {
         $broadcastData = [
-            'transfer' => $this->transfer,
-            'sender_id' => $this->senderId,
-            'receiver_id' => $this->receiverId,
-            'type' => 'transfer_completed',
-            'message' => 'Transfer completed successfully',
+            'trade' => $this->trade->toArray(),
+            'buyer_id' => $this->trade->buyer_id,
+            'seller_id' => $this->trade->seller_id,
+            'type' => 'order_matched',
+            'message' => 'Order matched successfully',
             'timestamp' => now()->toISOString(),
         ];
-        
-        Log::info('TransferCompleted Broadcasting Data', [
-            'channels' => ['user.' . $this->senderId, 'user.' . $this->receiverId],
-            'event_name' => 'transfer.completed',
+
+        Log::info('OrderMatched Broadcasting Data', [
+            'channels' => ['user.' . $this->trade->buyer_id, 'user.' . $this->trade->seller_id],
+            'event_name' => 'order.matched',
             'broadcast_data' => $broadcastData,
             'broadcasting_driver' => config('broadcasting.default'),
             'is_broadcasting' => $this instanceof \Illuminate\Contracts\Broadcasting\ShouldBroadcast,
-            'pusher_final_check' => [
-                'app_id' => config('broadcasting.connections.pusher.app_id'),
-                'key' => config('broadcasting.connections.pusher.key'),
-                'cluster' => config('broadcasting.connections.pusher.options.cluster'),
-            ]
         ]);
 
         return $broadcastData;

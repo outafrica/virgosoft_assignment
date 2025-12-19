@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { useDebounceFn } from '@vueuse/core'
+import { ref, computed } from 'vue'
 import {
   Dialog,
   DialogContent,
@@ -9,15 +8,20 @@ import {
   DialogDescription,
   DialogFooter
 } from '@/components/ui/dialog'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
 import { Utils } from '@/utils/utils'
-import { WalletUtils } from '@/utils/wallet'
-import { useTransactionStore } from '@/stores/useTransactionStore'
 import { useProfileStore } from '@/stores/useProfileStore'
-import type { WalletAccount } from '@/types/transaction'
+import { useTransactionStore } from '@/stores/useTransactionStore'
 
 // Props
 const props = defineProps<{
@@ -27,249 +31,238 @@ const props = defineProps<{
 // Emits
 const emit = defineEmits<{
   'update:open': [value: boolean]
-  'transfer': [data: { recipientId: string, amount: number }]
+  'order': [data: { symbol: string, side: string, price: number, amount: number }]
 }>()
 
 // Stores
-const transactionStore = useTransactionStore()
 const profileStore = useProfileStore()
+const transactionStore = useTransactionStore()
 
 // Get currency from user profile
-const currency = computed(() => profileStore.profile?.wallet?.currency || 'AED')
-
-// Form state
-const recipientAccountNumber = ref('')
-const selectedRecipient = ref<WalletAccount | null>(null)
-const amount = ref('')
-const isLoading = ref(false)
-const isValidating = ref(false)
-const accountError = ref('')
-const amountError = ref('')
+const currency = computed(() => profileStore.profile?.wallet?.currency || 'USD')
 
 // Get wallet balance
-const walletBalance = computed(() => WalletUtils.getBalance())
+const walletBalance = computed(() => profileStore.profile?.wallet?.balance || 0)
 
-// Fee calculation using WalletUtils
-const commission = computed(() => {
-  const amt = parseFloat(amount.value) || 0
-  return WalletUtils.calculateCommission(amt)
+// Get user's assets
+const userAssets = computed(() => profileStore.profile?.assets || [])
+
+// Form state
+const symbol = ref<string>('')
+const side = ref<string>('')
+const price = ref('')
+const amount = ref('')
+const isLoading = ref(false)
+const validationError = ref('')
+
+// Calculate total cost for buy orders
+const totalCost = computed(() => {
+  const priceValue = parseFloat(price.value) || 0
+  const amountValue = parseFloat(amount.value) || 0
+  return priceValue * amountValue
 })
 
-const totalAmount = computed(() => {
-  const amt = parseFloat(amount.value) || 0
-  return WalletUtils.calculateTotalDeduction(amt)
+// Get available asset amount for selected symbol
+const getAvailableAsset = computed(() => {
+  if (!symbol.value) return null
+  const asset = userAssets.value.find((a: any) => a.symbol === symbol.value)
+  return asset ? Number(asset.amount) - Number(asset.locked_amount) : 0
 })
 
-// Get balance validation details
-const balanceValidation = computed(() => {
-  const amt = parseFloat(amount.value) || 0
-  if (amt <= 0) return { isValid: true }
-  return WalletUtils.validateSufficientBalance(amt)
-})
+// Validate order based on side
+const validateOrder = () => {
+  validationError.value = ''
+
+  if (!symbol.value || !side.value || !price.value || !amount.value) return
+
+  const amountValue = parseFloat(amount.value)
+  if (isNaN(amountValue) || amountValue <= 0) return
+
+  if (side.value === 'buy') {
+    // For buy orders, check if user has sufficient wallet balance
+    if (totalCost.value > walletBalance.value) {
+      validationError.value = `Insufficient wallet balance. Available: ${currency.value} ${walletBalance.value.toFixed(2)}, Required: ${currency.value} ${totalCost.value.toFixed(2)}`
+      return false
+    }
+  } else if (side.value === 'sell') {
+    // For sell orders, check if user has sufficient asset
+    const availableAsset = getAvailableAsset.value
+    if (availableAsset === null || availableAsset === 0) {
+      validationError.value = `You don't have any ${symbol.value} to sell`
+      return false
+    }
+    if (amountValue > availableAsset) {
+      validationError.value = `Insufficient ${symbol.value} balance. Available: ${availableAsset.toFixed(8)}, Required: ${amountValue.toFixed(8)}`
+      return false
+    }
+  }
+
+  return true
+}
 
 // Form validation
 const isFormValid = computed(() => {
-  return selectedRecipient.value &&
+  const hasBasicFields = symbol.value &&
+    side.value &&
+    price.value &&
     amount.value &&
-    parseFloat(amount.value) > 0 &&
-    !accountError.value &&
-    !amountError.value
+    parseFloat(price.value) > 0 &&
+    parseFloat(amount.value) > 0
+
+  if (!hasBasicFields) return false
+
+  // Run validation and check if there's no error
+  validateOrder()
+  return !validationError.value
 })
-
-// Validate amount when it changes
-const validateAmount = () => {
-  amountError.value = ''
-
-  if (!amount.value) return
-
-  const amt = parseFloat(amount.value)
-  if (isNaN(amt) || amt <= 0) return
-
-  const validation = WalletUtils.validateTransfer(amt)
-  if (!validation.isValid) {
-    amountError.value = validation.error || 'Invalid amount'
-  }
-}
-
-// Validate and fetch recipient when account number is entered
-const validateAccountNumber = async () => {
-  const accountNum = recipientAccountNumber.value.replace(/\s/g, '')
-
-  // Clear previous state
-  selectedRecipient.value = null
-  accountError.value = ''
-
-  if (!accountNum) return
-
-  // Check length first
-  if (accountNum.length !== 8) {
-    if (accountNum.length > 0 && accountNum.length < 8) {
-      accountError.value = 'Account number must be exactly 8 digits'
-    }
-    return
-  }
-
-  // Check if it's all digits
-  if (!/^\d{8}$/.test(accountNum)) {
-    accountError.value = 'Account number must contain only digits'
-    return
-  }
-
-  // Call store function to verify account
-  isValidating.value = true
-  try {
-    const recipient = await transactionStore.verifyWalletAccount(accountNum)
-    if (recipient) {
-      selectedRecipient.value = recipient
-      accountError.value = ''
-    } else {
-      accountError.value = 'Account not found. Please check the account number.'
-    }
-  } catch (error) {
-    accountError.value = 'Error verifying account. Please try again.'
-  } finally {
-    isValidating.value = false
-  }
-}
-
-// Debounced validation - only triggers after user stops typing for 800ms and has 8 digits
-const debouncedValidateAccount = useDebounceFn(() => {
-  const accountNum = recipientAccountNumber.value.replace(/\s/g, '')
-  if (accountNum.length === 8) {
-    validateAccountNumber()
-  }
-}, 800)
 
 // Handle dialog close
 const handleClose = () => {
   emit('update:open', false)
   // Reset form
-  recipientAccountNumber.value = ''
-  selectedRecipient.value = null
+  symbol.value = ''
+  side.value = ''
+  price.value = ''
   amount.value = ''
-  accountError.value = ''
-  amountError.value = ''
+  validationError.value = ''
 }
 
-// Handle transfer submission
+// Handle order submission
 const handleSubmit = async () => {
   if (!isFormValid.value) return
+
+  console.log('Order form values before submit:', {
+    symbol: symbol.value,
+    side: side.value,
+    price: price.value,
+    amount: amount.value
+  })
 
   isLoading.value = true
 
   try {
-    await transactionStore.makePayment({
-      wallet_account_number: recipientAccountNumber.value,
+    // Call API to create order
+    await transactionStore.createOrder({
+      symbol: symbol.value,
+      side: side.value,
+      price: parseFloat(price.value),
       amount: parseFloat(amount.value)
     })
-    
-    // Emit success event for parent component to handle
-    emit('transfer', {
-      recipientId: recipientAccountNumber.value,
+
+    // Emit order event for parent component to handle updates
+    emit('order', {
+      symbol: symbol.value,
+      side: side.value,
+      price: parseFloat(price.value),
       amount: parseFloat(amount.value)
     })
-    
+
     handleClose()
   } catch (error) {
-    console.error('Payment failed:', error)
+    console.error('Order placement failed:', error)
   } finally {
     isLoading.value = false
   }
 }
-
-// Watch for account number changes with debouncing
-watch(recipientAccountNumber, () => {
-  debouncedValidateAccount()
-})
-
-// Watch for amount changes
-watch(amount, () => {
-  validateAmount()
-})
 </script>
 
 <template>
   <Dialog :open="props.open" @update:open="handleClose">
     <DialogContent class="sm:max-w-[500px]">
       <DialogHeader>
-        <DialogTitle>Send Money</DialogTitle>
+        <DialogTitle>Place Limit Order</DialogTitle>
         <DialogDescription>
-          Transfer funds to another account holder
+          Create a new limit order for cryptocurrency trading
         </DialogDescription>
       </DialogHeader>
 
       <div class="grid gap-4 py-4">
-        <!-- Recipient Account Number Input -->
-        <div class="grid gap-2">
-          <Label for="recipient">Recipient Account Number</Label>
-          <Input
-            v-model="recipientAccountNumber"
-            id="recipient"
-            type="text"
-            placeholder="Enter 8-digit account number"
-            maxlength="8"
-            :class="{ 'border-red-500': accountError }"
-          />
-          <p v-if="accountError" class="text-sm text-red-500">{{ accountError }}</p>
-          <p v-if="isValidating" class="text-sm text-muted-foreground">Validating account...</p>
+        <!-- First Row: Symbol and Side -->
+        <div class="grid grid-cols-2 gap-4">
+          <!-- Symbol Dropdown -->
+          <div class="grid gap-2">
+            <Label for="symbol">Symbol</Label>
+            <Select v-model:model-value="symbol">
+              <SelectTrigger id="symbol">
+                <SelectValue placeholder="Select cryptocurrency" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="BTC">BTC - Bitcoin</SelectItem>
+                <SelectItem value="ETH">ETH - Ethereum</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <!-- Side Dropdown -->
+          <div class="grid gap-2">
+            <Label for="side">Side</Label>
+            <Select v-model:model-value="side">
+              <SelectTrigger id="side">
+                <SelectValue placeholder="Select order type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="buy">Buy</SelectItem>
+                <SelectItem value="sell">Sell</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
-        <!-- Recipient Confirmation -->
-        <Card v-if="selectedRecipient" class="bg-green-50 border-green-200">
-          <CardContent class="pt-2 pb-2">
-            <div class="text-sm">
-              <p class="text-green-900 font-medium">✓ Account Verified</p>
-              <p class="text-green-800">{{ selectedRecipient.name }}</p>
-              <p class="text-green-600 text-xs">Account: {{ selectedRecipient.account_number }}</p>
-            </div>
-          </CardContent>
-        </Card>
+        <!-- Second Row: Price and Amount -->
+        <div class="grid grid-cols-2 gap-4">
+          <!-- Price Input -->
+          <div class="grid gap-2">
+            <Label for="price">Price ({{ currency }})</Label>
+            <Input
+              v-model="price"
+              id="price"
+              type="number"
+              placeholder="0.00"
+              min="0"
+              step="0.01"
+            />
+          </div>
 
-        <!-- Amount Input -->
-        <div class="grid gap-2">
-          <Label for="amount">Amount</Label>
-          <Input
-            v-model="amount"
-            id="amount"
-            type="number"
-            placeholder="0.00"
-            min="0"
-            step="0.01"
-            :disabled="!selectedRecipient"
-            :class="{ 'border-red-500': amountError }"
-          />
-          <p v-if="amountError" class="text-sm text-red-500">{{ amountError }}</p>
+          <!-- Amount Input -->
+          <div class="grid gap-2">
+            <Label for="amount">Amount</Label>
+            <Input
+              v-model="amount"
+              id="amount"
+              type="number"
+              placeholder="0.00000000"
+              min="0"
+              step="0.00000001"
+            />
+          </div>
         </div>
 
-        <!-- Fee Breakdown -->
-        <Card v-if="amount && parseFloat(amount) > 0" class="bg-gray-50">
-          <CardContent class="pt-2 pb-2">
+        <!-- Validation Error -->
+        <div v-if="validationError" class="p-3 bg-red-50 border border-red-200 rounded-md">
+          <p class="text-sm text-red-600">{{ validationError }}</p>
+        </div>
+
+        <!-- Order Summary -->
+        <Card v-if="price && amount && parseFloat(price) > 0 && parseFloat(amount) > 0" class="bg-gray-50">
+          <CardContent class="pt-3 pb-3">
             <div class="space-y-2 text-sm">
-              <div class="flex justify-between text-blue-600">
-                <span>Wallet balance:</span>
-                <span class="font-medium">
-                  {{ Utils.formatMoney(walletBalance.available, { currency: walletBalance.currency, showCurrency: true }) }}
-                </span>
+              <div class="flex justify-between">
+                <span class="text-muted-foreground">Order Type:</span>
+                <span class="font-medium capitalize">{{ side || 'N/A' }} {{ symbol || 'N/A' }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-muted-foreground">Amount:</span>
+                <span class="font-medium">{{ parseFloat(amount).toFixed(8) }} {{ symbol || '' }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-muted-foreground">Price per unit:</span>
+                <span class="font-medium">{{ Utils.formatMoney(parseFloat(price), { currency: currency, showCurrency: true }) }}</span>
               </div>
               <div class="border-t pt-2">
-                <div class="flex justify-between">
-                  <span>Amount to send:</span>
-                  <span class="font-medium">
-                    {{ Utils.formatMoney(parseFloat(amount), { currency: currency, showCurrency: true }) }}
-                  </span>
-                </div>
-                <div class="flex justify-between text-muted-foreground">
-                  <span>Service fee (1.5%):</span>
-                  <span>
-                    {{ Utils.formatMoney(commission, { currency: currency, showCurrency: true }) }}
-                  </span>
-                </div>
-              </div>
-              <div class="border-t pt-2">
-                <div class="flex justify-between font-medium" :class="{ 'text-red-600': !balanceValidation.isValid }">
-                  <span>Total to pay:</span>
+                <div class="flex justify-between font-semibold">
+                  <span>Total {{ side === 'buy' ? 'Cost' : 'Value' }}:</span>
                   <span class="text-lg">
-                    {{ Utils.formatMoney(totalAmount, { currency: currency, showCurrency: true }) }}
+                    {{ Utils.formatMoney(totalCost, { currency: currency, showCurrency: true }) }}
                   </span>
                 </div>
               </div>
@@ -286,8 +279,8 @@ watch(amount, () => {
           @click="handleSubmit"
           :disabled="!isFormValid || isLoading"
         >
-          <span v-if="isLoading">Processing...</span>
-          <span v-else>Send Money</span>
+          <span v-if="isLoading">Placing Order...</span>
+          <span v-else>Place Order</span>
         </Button>
       </DialogFooter>
     </DialogContent>

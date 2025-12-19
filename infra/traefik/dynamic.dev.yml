@@ -38,20 +38,20 @@ http:
   routers:
     # Frontend Router
     app:
-      rule: "Host(`pimono.local`)"
+      rule: "Host(`virgosoft.local`)"
       service: "app"
       tls:
         domains:
-          - main: "pimono.local"
+          - main: "virgosoft.local"
 
     # Backend API Router
     api:
-      rule: "Host(`api.pimono.local`)"
+      rule: "Host(`api.virgosoft.local`)"
       middlewares: ["cors"]
       service: "api"
       tls:
         domains:
-          - main: "api.pimono.local"
+          - main: "api.virgosoft.local"
 
   services:
     # Frontend Service
@@ -78,5 +78,5 @@ http:
 
 tls:
   certificates:
-    - certFile: "/etc/ssl/certs/pimono.local.crt"
-      keyFile: "/etc/ssl/certs/pimono.local.key"
+    - certFile: "/etc/ssl/certs/virgosoft.local.crt"
+      keyFile: "/etc/ssl/certs/virgosoft.local.key"

@@ -5,7 +5,7 @@ namespace App\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-class WalletAccountResource extends JsonResource
+class OrderAssetResource extends JsonResource
 {
     /**
      * Transform the resource into an array.
@@ -15,8 +15,8 @@ class WalletAccountResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'account_number' => $this->account_number,
-            'name' => $this->user->name,
+            'id' => $this->id,
+            'symbol' => $this->symbol,
         ];
     }
 }

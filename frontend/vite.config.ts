@@ -22,6 +22,6 @@ export default defineConfig({
    server: {
     host: 'app', // Bind to all interfaces in Docker
     origin: 'http://localhost:5173', // Sets the public address for the app as exposed outside Docker
-    allowedHosts: ['pimono.local'], // Allow requests with these Host headers
+    allowedHosts: ['virgosoft.local'], // Allow requests with these Host headers
   },
 })

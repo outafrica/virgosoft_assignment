@@ -1,9 +1,9 @@
-# Makefile for Pimono Project Setup
+# Makefile for virgosoft Project Setup
 
 # Variables
 CERT_DIR = infra/traefik/certs
-DOMAINS = pimono.local api.pimono.local
-HOSTS_ENTRY = 127.0.0.1 pimono.local api.pimono.local
+DOMAINS = virgosoft.local api.virgosoft.local
+HOSTS_ENTRY = 127.0.0.1 virgosoft.local api.virgosoft.local
 
 # Default target
 .PHONY: all
@@ -13,8 +13,8 @@ all: setup
 .PHONY: setup
 setup: install-mkcert regenerate-certs add-hosts create-network copy-env-files backend-dependencies start
 	@echo "✅ Setup complete! Access your application at:"
-	@echo "   Frontend: https://pimono.local"
-	@echo "   Backend API: https://api.pimono.local"
+	@echo "   Frontend: https://virgosoft.local"
+	@echo "   Backend API: https://api.virgosoft.local"
 	@echo "   Traefik Dashboard: http://localhost:8080"
 
 # Install mkcert if not already installed
@@ -45,10 +45,10 @@ install-mkcert:
 create-certs:
 	@echo "🔐 Creating SSL certificates..."
 	@mkdir -p $(CERT_DIR)
-	@mkcert -key-file $(CERT_DIR)/pimono.local.key \
-		-cert-file $(CERT_DIR)/pimono.local.crt \
-		"*.pimono.local" pimono.local \
-		"api.pimono.local"
+	@mkcert -key-file $(CERT_DIR)/virgosoft.local.key \
+		-cert-file $(CERT_DIR)/virgosoft.local.crt \
+		"*.virgosoft.local" virgosoft.local \
+		"api.virgosoft.local"
 	@echo "✓ Certificates created"
 
 # Install certificates to system
@@ -62,7 +62,7 @@ install-certs:
 .PHONY: add-hosts
 add-hosts:
 	@echo "📝 Adding entries to /etc/hosts..."
-	@if ! grep -q "pimono.local" /etc/hosts; then \
+	@if ! grep -q "virgosoft.local" /etc/hosts; then \
 		echo "$(HOSTS_ENTRY)" | sudo tee -a /etc/hosts > /dev/null; \
 		echo "✓ Host entries added"; \
 	else \
@@ -179,10 +179,10 @@ regenerate-certs:
 	@rm -rf $(CERT_DIR)/*.crt $(CERT_DIR)/*.key
 	@echo "Step 2: Creating new certificates..."
 	@mkdir -p $(CERT_DIR)
-	@mkcert -key-file $(CERT_DIR)/pimono.local.key \
-		-cert-file $(CERT_DIR)/pimono.local.crt \
-		"*.pimono.local" pimono.local \
-		"api.pimono.local"
+	@mkcert -key-file $(CERT_DIR)/virgosoft.local.key \
+		-cert-file $(CERT_DIR)/virgosoft.local.crt \
+		"*.virgosoft.local" virgosoft.local \
+		"api.virgosoft.local"
 	@echo "Step 3: Installing certificates to system trust store..."
 	@mkcert -install
 	@echo "✅ Certificates regenerated successfully!"
@@ -192,7 +192,7 @@ regenerate-certs:
 .PHONY: clean-hosts
 clean-hosts:
 	@echo "📝 Removing hosts entries..."
-	@sudo sed -i.bak '/pimono.local/d' /etc/hosts
+	@sudo sed -i.bak '/virgosoft.local/d' /etc/hosts
 	@echo "✓ Host entries removed"
 
 # Full cleanup (including certs and hosts)
@@ -291,90 +291,10 @@ clean-env:
 	done
 	@echo "✓ Environment files removed"
 
-# Testing commands
-.PHONY: test-restart
-test-restart:
-	@echo "🔄 Restarting testing environment for clean state..."
-	@docker compose --profile testing down 2>/dev/null || true
-	@docker compose --profile testing up -d test
-	@echo "✓ Testing environment restarted"
-
-.PHONY: test-setup
-test-setup: test-restart
-	@echo "🧪 Setting up testing environment..."
-	@docker compose exec test php artisan migrate:fresh --seed --env=testing
-	@echo "✓ Testing environment ready"
-
-.PHONY: run-tests
-run-tests: test-setup
-	@echo "🧪 Running all tests..."
-	@docker compose exec test php artisan test --env=testing
-	@echo "✓ Tests completed"
-
-.PHONY: test-concurrency
-test-concurrency: test-setup
-	@echo "🧪 Running concurrency tests..."
-	@docker compose exec test php artisan test --group=concurrency --env=testing
-	@echo "✓ Concurrency tests completed"
-
-.PHONY: test-commission
-test-commission: test-setup
-	@echo "🧪 Running commission tests..."
-	@docker compose exec test php artisan test --group=commission --env=testing
-	@echo "✓ Commission tests completed"
-
-.PHONY: test-visibility
-test-visibility: test-setup
-	@echo "🧪 Running visibility tests..."
-	@docker compose exec test php artisan test --group=visibility --env=testing
-	@echo "✓ Visibility tests completed"
-
-.PHONY: test-security
-test-security: test-setup
-	@echo "🧪 Running security tests..."
-	@docker compose exec test php artisan test --group=security --env=testing
-	@echo "✓ Security tests completed"
-
-.PHONY: test-broadcasting
-test-broadcasting: test-setup
-	@echo "🧪 Running broadcasting tests..."
-	@docker compose exec test php artisan test --group=broadcasting --env=testing
-	@echo "✓ Broadcasting tests completed"
-
-.PHONY: test-integration
-test-integration: test-setup
-	@echo "🧪 Running integration tests..."
-	@docker compose exec test php artisan test --group=integration --env=testing
-	@echo "✓ Integration tests completed"
-
-.PHONY: test-performance
-test-performance: test-setup
-	@echo "🧪 Running performance tests..."
-	@docker compose exec test php artisan test --group=performance --env=testing
-	@echo "✓ Performance tests completed"
-
-.PHONY: test-throttling
-test-throttling: test-setup
-	@echo "🧪 Running throttling tests..."
-	@docker compose exec test php artisan test --group=throttling --env=testing
-	@echo "✓ Throttling tests completed"
-
-.PHONY: test-rate-limiting
-test-rate-limiting: test-setup
-	@echo "🧪 Running rate limiting tests..."
-	@docker compose exec test php artisan test --group=rate-limiting --env=testing
-	@echo "✓ Rate limiting tests completed"
-
-.PHONY: test-clean
-test-clean:
-	@echo "🧹 Cleaning up testing environment..."
-	@docker compose --profile testing down
-	@echo "✓ Testing environment cleaned"
-
 # Help command
 .PHONY: help
 help:
-	@echo "Pimono Project Makefile Commands:"
+	@echo "virgosoft Project Makefile Commands:"
 	@echo ""
 	@echo "  make setup          - Complete setup (mkcert, hosts, env files, docker)"
 	@echo "  make init           - Full initial setup including Laravel and frontend"
@@ -395,20 +315,6 @@ help:
 	@echo "  make horizon-stop   - Stop Horizon queue worker"
 	@echo "  make horizon-restart - Restart Horizon queue worker"
 	@echo "  make horizon-status - Check Horizon status"
-	@echo ""
-	@echo "Testing Commands:"
-	@echo "  make run-tests      - Run all tests (with clean restart)"
-	@echo "  make test-restart   - Restart testing environment only"
-	@echo "  make test-concurrency - Run concurrency tests"
-	@echo "  make test-commission - Run commission tests"
-	@echo "  make test-visibility - Run visibility tests"
-	@echo "  make test-security  - Run security tests"
-	@echo "  make test-broadcasting - Run broadcasting tests"
-	@echo "  make test-integration - Run integration tests"
-	@echo "  make test-performance - Run performance tests"
-	@echo "  make test-throttling - Run throttling tests"
-	@echo "  make test-rate-limiting - Run rate limiting tests"
-	@echo "  make test-clean     - Clean up testing environment"
 	@echo ""
 	@echo "  make regenerate-certs - Delete and regenerate SSL certificates"
 	@echo "  make clean          - Stop and remove containers/volumes"

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\EscrowStatus;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +18,7 @@ class Escrow extends Model
      * @var array<int, string>
      */
     protected $fillable = [
-        'transaction_id',
+        'order_id',
         'amount',
         'status',
         'released_at',
@@ -29,15 +30,16 @@ class Escrow extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'status' => EscrowStatus::class,
         'amount' => 'decimal:2',
         'released_at' => 'datetime',
     ];
 
     /**
-     * Get the transaction associated with the escrow.
+     * Get the order associated with the escrow.
      */
-    public function transaction(): BelongsTo
+    public function order(): BelongsTo
     {
-        return $this->belongsTo(Transaction::class);
+        return $this->belongsTo(Order::class);
     }
 }
