@@ -24,12 +24,6 @@ const transactionStore = useTransactionStore()
 const greeting = ref(Utils.getGreeting())
 const showTransferDialog = ref(false)
 
-// Initialize Pusher events for authenticated user
-const currentUserId = computed(() => authStore.userId || profileStore.profile?.id || '')
-if (currentUserId.value) {
-  useTransferEvents(currentUserId.value)
-}
-
 // Get wallet data from store or fallback to utils
 const wallet = computed(() => {
   if (profileStore.profile?.wallet) {
@@ -72,10 +66,21 @@ const handleOrder = async (data: { symbol: string, side: string, price: number, 
   // when the order is matched and executed
 }
 
+// Track if events have been initialized
+let eventsInitialized = false
+
 // Update greeting on mount
 onMounted(async () => {
   // Load initial profile data
   await profileStore.fetchProfile()
+
+  // Initialize Pusher events after profile is loaded
+  const userId = authStore.userId || profileStore.profile?.id
+  if (userId && !eventsInitialized) {
+    console.log('DashboardView: Initializing transfer events for userId:', userId)
+    useTransferEvents(userId)
+    eventsInitialized = true
+  }
 
   const timer = setInterval(() => {
     greeting.value = Utils.getGreeting()

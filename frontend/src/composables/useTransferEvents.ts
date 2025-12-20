@@ -1,4 +1,3 @@
-import { onMounted, onUnmounted } from 'vue'
 import echo from '@/utils/echo'
 import { useProfileStore } from '@/stores/useProfileStore'
 import { useTransactionStore } from '@/stores/useTransactionStore'
@@ -23,8 +22,6 @@ export interface TransferEventData {
 export function useTransferEvents(userId: string) {
   const profileStore = useProfileStore()
   const transactionStore = useTransactionStore()
-
-  let channel: any = null
 
   const handleTransferCompleted = (data: TransferEventData) => {
     console.log('Transfer completed event received:', data)
@@ -74,34 +71,43 @@ export function useTransferEvents(userId: string) {
     transactionStore.fetchOrders()
   }
 
-  onMounted(() => {
-    // Subscribe to user-specific channel
-    channel = echo.channel(`private-user.${userId}`)
+  console.log('useTransferEvents called - userId:', userId)
 
-    // Listen for transfer completed events
-    channel.listen('transfer.completed', handleTransferCompleted)
-    channel.listen('.transfer.completed', handleTransferCompleted)
+  // Subscribe to user-specific private channel immediately
+  const channel = echo.private(`private-user.${userId}`)
 
-    // Listen for order matched events
-    channel.listen('order.matched', handleOrderMatched)
-    channel.listen('.order.matched', handleOrderMatched)
-
-    // Listen for order cancelled events
-    channel.listen('order.cancelled', handleOrderCancelled)
-    channel.listen('.order.cancelled', handleOrderCancelled)
-
-    console.log(`Subscribed to private-user.${userId} channel for transfer and order events`)
+  // Log subscription events
+  channel.subscribed(() => {
+    console.log(`✅ Successfully subscribed to private-user.${userId}`)
   })
 
-  onUnmounted(() => {
-    // Cleanup: leave channel
-    if (channel) {
-      echo.leaveChannel(`private-user.${userId}`)
-      console.log(`Left private-user.${userId} channel`)
-    }
+  channel.error((error: any) => {
+    console.error('❌ Channel subscription error:', error)
   })
+
+  // Listen for transfer completed events
+  channel.listen('transfer.completed', handleTransferCompleted)
+  channel.listen('.transfer.completed', handleTransferCompleted)
+
+  // Listen for order matched events
+  channel.listen('order.matched', handleOrderMatched)
+  channel.listen('.order.matched', handleOrderMatched)
+
+  // Listen for order cancelled events
+  channel.listen('order.cancelled', handleOrderCancelled)
+  channel.listen('.order.cancelled', handleOrderCancelled)
+
+  console.log(`Attempting to subscribe to private-user.${userId} channel`)
+  console.log('Channel object:', channel)
 
   return {
-    // Expose any reactive state or methods if needed
+    channel,
+    // Cleanup function - call this when component unmounts
+    cleanup: () => {
+      if (channel) {
+        echo.leave(`private-user.${userId}`)
+        console.log(`Left private-user.${userId} channel`)
+      }
+    }
   }
 }

@@ -11,3 +11,8 @@ Broadcast::channel('user.{id}', function ($user, $id) {
     // In production, you should check: return (int) $user->id === (int) $id;
     return true;
 });
+
+Broadcast::channel('private-user.{id}', function ($user, $id) {
+    // User can only subscribe to their own channel
+    return (string) $user->id === (string) $id;
+});
